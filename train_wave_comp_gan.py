@@ -52,13 +52,29 @@ def random_crop_pair(noisy, clean, patch_size):
     )
 
 
-def backward_step(loss, optimizer, scaler):
+def backward_step(loss, optimizer, scaler, max_grad_norm):
+    if not torch.isfinite(loss.detach()).item():
+        return False
     if scaler.is_enabled():
         scaler.scale(loss).backward()
+        scaler.unscale_(optimizer)
+        grad_norm = torch.nn.utils.clip_grad_norm_(
+            optimizer.param_groups[0]['params'], max_grad_norm
+        )
+        if not torch.isfinite(grad_norm).item():
+            optimizer.zero_grad(set_to_none=True)
+            return False
         scaler.step(optimizer)
     else:
         loss.backward()
+        grad_norm = torch.nn.utils.clip_grad_norm_(
+            optimizer.param_groups[0]['params'], max_grad_norm
+        )
+        if not torch.isfinite(grad_norm).item():
+            optimizer.zero_grad(set_to_none=True)
+            return False
         optimizer.step()
+    return True
 
 
 def train_wave_comp(config_path='configs/config.yaml', max_batches=None):
@@ -80,6 +96,7 @@ def train_wave_comp(config_path='configs/config.yaml', max_batches=None):
         f"Training settings: batch_size={cfg['training']['batch_size']}, "
         f"patch_size={patch_size}, AMP={amp_enabled}"
     )
+    max_grad_norm = float(cfg['training'].get('grad_clip_norm', 1.0))
 
     pairs_dir = cfg['data']['pairs_dir']
     if not os.path.exists(pairs_dir):
@@ -170,7 +187,9 @@ def train_wave_comp(config_path='configs/config.yaml', max_batches=None):
                 loss_ds = bce(out_real_s, torch.ones_like(out_real_s)) + bce(
                     out_fake_s, torch.zeros_like(out_fake_s)
                 )
-            backward_step(loss_ds, opt_Ds, scaler)
+            if not backward_step(loss_ds, opt_Ds, scaler, max_grad_norm):
+                print(f"  [Batch {i+1}] Skipped non-finite spatial discriminator loss")
+                continue
 
             # --- B. Update Wavelet Spectrum Discriminator ---
             opt_Dw.zero_grad()
@@ -184,7 +203,9 @@ def train_wave_comp(config_path='configs/config.yaml', max_batches=None):
                 loss_dw = bce(out_real_w, torch.ones_like(out_real_w)) + bce(
                     out_fake_w, torch.zeros_like(out_fake_w)
                 )
-            backward_step(loss_dw, opt_Dw, scaler)
+            if not backward_step(loss_dw, opt_Dw, scaler, max_grad_norm):
+                print(f"  [Batch {i+1}] Skipped non-finite wavelet discriminator loss")
+                continue
 
             # --- C. Update Wave-Comp Generator ---
             opt_G.zero_grad()
@@ -207,7 +228,9 @@ def train_wave_comp(config_path='configs/config.yaml', max_batches=None):
                     2.0 * loss_edge +
                     1.0 * loss_ortho
                 )
-            backward_step(loss_g, opt_G, scaler)
+            if not backward_step(loss_g, opt_G, scaler, max_grad_norm):
+                print(f"  [Batch {i+1}] Skipped non-finite generator loss")
+                continue
             if scaler.is_enabled():
                 scaler.update()
 
@@ -227,6 +250,9 @@ def train_wave_comp(config_path='configs/config.yaml', max_batches=None):
                     break
                 noisy, clean = noisy.to(device), clean.to(device)
                 pred_c, _ = G(noisy)
+                if not torch.isfinite(pred_c).all():
+                    val_psnr, val_ssim = float("nan"), float("nan")
+                    break
                 pc_np = pred_c.squeeze().cpu().numpy()
                 c_np = clean.squeeze().cpu().numpy()
                 val_psnr += psnr(pc_np, c_np)
@@ -237,7 +263,17 @@ def train_wave_comp(config_path='configs/config.yaml', max_batches=None):
         val_ssim /= max(1, n_val)
         print(f"Validation [Epoch {ep+1}]: PSNR = {val_psnr:.2f} dB, SSIM = {val_ssim:.4f}")
 
-        is_best = val_psnr > best_psnr
+        torch.save(
+            {
+                'epoch': ep + 1,
+                'G_state': G.state_dict(),
+                'best_psnr': best_psnr,
+                'val_ssim': val_ssim,
+            },
+            os.path.join(save_dir, 'wave_comp_latest.pth.tar'),
+        )
+
+        is_best = np.isfinite(val_psnr) and val_psnr > best_psnr
         if is_best:
             best_psnr = val_psnr
             torch.save(

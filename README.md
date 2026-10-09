@@ -24,9 +24,13 @@ information are printed before training. Use `--max_batches 5` only for a
 
 The default configuration is tuned for an Intel Arc A370M with 4 GB VRAM:
 batch size 1, 128x128 random training patches, 16 base feature channels, and
-FP16 autocast on the XPU. Validation still evaluates full slices. On CUDA,
+BF16 autocast on the XPU. The learning rate is 0.0001 and gradients are
+clipped to prevent mixed-precision GAN overflow. Validation still evaluates
+full slices. On CUDA,
 the same mixed-precision path also enables gradient scaling; Intel XPU uses
 autocast without CUDA's gradient scaler because that scaler is not supported
-by the XPU runtime.
+by the XPU runtime. Non-finite losses or gradients are skipped, and
+`checkpoints/wave_comp_latest.pth.tar` is updated after every epoch for
+recovery.
 
 See `docs/` for more details.
