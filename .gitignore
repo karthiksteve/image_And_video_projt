@@ -1,0 +1,30 @@
+.venv/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.pth
+*.pth.tar
+*.pt
+*.onnx
+*.log
+
+# Local/generated training artifacts
+checkpoints/
+outputs/
+results/
+runs/
+
+# Large local datasets; keep dataset layout documented in the README
+pairs/
+images/
+essentials/
+ground_truth_test/
+ground_truth_validation/
+data/raw/
+data/processed/
+
+# Local editor and OS files
+.vscode/*
+!.vscode/settings.json
+.DS_Store
+Thumbs.db

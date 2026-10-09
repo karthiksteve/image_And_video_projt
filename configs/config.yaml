@@ -1,0 +1,27 @@
+# Configuration for Noise-Aware Complementary GAN
+# Simplified structure: images/ (PNGs), pairs/ (NPZ), checkpoints/, outputs/
+data:
+  images_dir: "images"
+  pairs_dir: "pairs"
+  train_split: 0.8
+  val_split: 0.1
+  test_split: 0.1
+
+training:
+  batch_size: 1
+  num_workers: 0
+  pin_memory: false
+  epochs: 100
+  lr: 0.0002
+  betas: [0.5, 0.999]
+  save_dir: "checkpoints"
+  log_dir: "runs"
+  device: "auto"
+  amp: true
+  amp_dtype: "float16"
+  seed: 42
+
+model:
+  in_channels: 1
+  base_features: 16
+  patch_size: 128
