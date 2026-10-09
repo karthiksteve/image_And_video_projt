@@ -249,7 +249,7 @@ def make_deck():
         ("DEVICE", "Intel Arc A370M\nXPU backend", CYAN),
         ("MEMORY", "4 GB VRAM\n16 GB system RAM", ORANGE),
         ("TRAINING", "batch 1\n128×128 crops", GREEN),
-        ("PRECISION", "FP16 autocast\nXPU-safe backprop", CYAN),
+        ("PRECISION", "BF16 autocast\n+ gradient clipping", CYAN),
     ]
     for i, (head, body, color) in enumerate(facts):
         x = 0.75 + i * 3.1
@@ -265,7 +265,7 @@ def make_deck():
         add_text(s, label, x + 0.65, 5.08, 1.55, 0.22, 14, TEXT, True)
         if i < 3:
             add_arrow(s, x + 2.5, 5.08, 0.42, 0.28, color)
-    add_text(s, "Smoke verification completed through epoch 100 on the Arc XPU path; the full research run should be performed separately.",
+    add_text(s, "Stability safeguards: lower learning rate, BF16 autocast, finite-value checks, and per-epoch recovery checkpoints.",
              0.9, 6.25, 11.4, 0.35, 13, ORANGE, True, PP_ALIGN.CENTER)
 
     # 8. Training workflow
@@ -277,7 +277,7 @@ def make_deck():
         ("Forward", "clean + noise\nheads"),
         ("Judge", "spatial + wavelet\ndiscriminators"),
         ("Validate", "full slices\nPSNR / SSIM"),
-        ("Save", "best checkpoint\n+ TensorBoard"),
+        ("Save", "best + latest\nrecovery checkpoints"),
     ]
     for i, (head, body) in enumerate(flow):
         x = 0.45 + i * 2.12
@@ -297,19 +297,19 @@ def make_deck():
     pill(s, "VERIFIED", 1.15, 2.15, 1.15, GREEN)
     add_bullets(s, [
         "Intel Arc A370M detected through torch.xpu",
-        "Wave-CompGAN forward pass works at 128×128",
-        "100-epoch smoke pipeline completed",
-        "No syntax or static-analysis errors",
+        "BF16 run stayed finite through epoch 45",
+        "Best valid checkpoint: epoch 29",
+        "PSNR 32.418 dB • SSIM 0.7432",
     ], 1.15, 2.85, 4.8, 1.9, 16)
     rect(s, 6.85, 1.8, 5.65, 3.9, PANEL, ORANGE, True)
-    pill(s, "NEXT MEASUREMENT", 7.2, 2.15, 1.8, ORANGE)
+    pill(s, "MEASURED OUTPUT", 7.2, 2.15, 1.8, ORANGE)
     add_bullets(s, [
-        "Run the full 100-epoch training command",
-        "Record best validation PSNR and SSIM",
-        "Generate before / after / ground-truth panels",
-        "Compare against baseline models",
+        "10-sample noisy baseline: 26.675 dB / 0.4969",
+        "10-sample denoised output: 32.262 dB / 0.7360",
+        "Improvement: +5.587 dB / +0.2391 SSIM",
+        "Panels saved in outputs/best_model_comparisons",
     ], 7.2, 2.85, 4.8, 1.9, 16)
-    add_text(s, "Review rule: never present smoke-test metrics as final research metrics.", 1.0, 6.2, 11.3, 0.35, 17, RED, True, PP_ALIGN.CENTER)
+    add_text(s, "Limitation: the Arc runtime lost the device at epoch 46; the highest-quality finite epoch-29 checkpoint was preserved.", 1.0, 6.2, 11.3, 0.35, 14, RED, True, PP_ALIGN.CENTER)
 
     # 10. Live demo
     s = new()
@@ -325,7 +325,7 @@ def make_deck():
         add_text(s, num, 1.1, y + 0.27, 0.35, 0.25, 16, CYAN, True)
         add_text(s, head, 1.65, y + 0.16, 1.25, 0.25, 16, ORANGE, True)
         add_text(s, cmd, 3.05, y + 0.17, 8.95, 0.45, 12, TEXT, False, font="Cascadia Mono")
-    add_text(s, "If asked about speed: explain that the configuration trades batch size and crop size for stable 4 GB VRAM execution.",
+    add_text(s, "If asked about speed: explain that the configuration trades batch size and crop size for stable 4 GB VRAM execution; the saved checkpoint is ready for inference.",
              1.0, 6.25, 11.3, 0.4, 15, MUTED, False, PP_ALIGN.CENTER)
 
     # 11. Conclusion / Q&A
@@ -336,7 +336,7 @@ def make_deck():
     add_bullets(s, [
         "Wavelets expose directional high-frequency information.",
         "Dual heads make clean content and residual noise explicit.",
-        "The implementation is optimized for a real 4 GB Arc GPU.",
+        "The best finite model improves PSNR by 5.587 dB on 10 samples.",
     ], 1.2, 2.75, 4.7, 1.8, 17)
     rect(s, 6.75, 1.75, 5.65, 3.9, PANEL, ORANGE, True)
     add_text(s, "Be ready to answer", 7.15, 2.1, 3.8, 0.3, 20, ORANGE, True)
@@ -344,7 +344,7 @@ def make_deck():
         "Why PSNR and SSIM?",
         "Why two discriminators?",
         "Why random crops?",
-        "How do you avoid hallucinating anatomy?",
+        "How did you handle the epoch-46 device loss?",
     ], 7.15, 2.75, 4.7, 1.8, 17)
     add_text(s, "Thank you • Questions?", 3.7, 6.25, 5.9, 0.4, 25, GREEN, True, PP_ALIGN.CENTER)
 
